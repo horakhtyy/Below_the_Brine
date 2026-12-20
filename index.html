@@ -33,6 +33,10 @@
     .panel.choosing-difficulty > :not(#difficulty-menu) { display: none; }
     #difficulty-menu[hidden] { display: none; }
     #difficulty-menu { display: grid; gap: 12px; justify-items: center; }
+    #controls-menu[hidden] { display: none; }
+    .control-list { display: grid; gap: 10px; margin: 22px 0; text-align: left; }
+    .control-row { display: flex; justify-content: space-between; gap: 18px; padding-bottom: 8px; border-bottom: 1px solid #bbdcc022; color: #c1d1c6; font-size: 14px; }
+    .control-row kbd { color: #d7e8d9; font: 700 12px system-ui, sans-serif; text-align: right; }
     #jumpscare { position: fixed; inset: 0; z-index: 10; display: grid; place-items: end center; overflow: hidden; padding: 8vh 20px; background: radial-gradient(ellipse at center, transparent 12%, #760b0833 52%, #010101dc 100%); animation: scare-flash 1.05s steps(2, end) both; pointer-events: none; }
     #jumpscare[hidden] { display: none; }
     #jumpscare::before { content: ""; position: absolute; inset: 0; border: 12px solid #e5242433; box-shadow: inset 0 0 110px #f00a; }
@@ -100,7 +104,6 @@
       <h1 id="title">BELOW THE BRINE</h1>
       <div id="main-menu">
         <p id="intro">A drowned research station hides its secret ingredient inside an iron vault. Find the vault, steal the specimen, and escape through the pressure hatch. The thing in the flooded halls is already hunting you.<br><br>Your field map is ready. When the alarm sounds, run.</p>
-        <p class="small">WASD move &nbsp;·&nbsp; Click game to lock mouse &nbsp;·&nbsp; Move mouse to look &nbsp;·&nbsp; Shift sprint<br>Find the key · Press E to open the gate<br>Find the shotgun · Left click to fire · 2 shells<br>F flashlight &nbsp;·&nbsp; M sound &nbsp;·&nbsp; Tab map &nbsp;·&nbsp; Esc pause</p>
         <button id="start">BEGIN EXPEDITION</button>
         <button id="settings-toggle" class="secondary">SETTINGS</button>
       </div>
@@ -129,10 +132,29 @@
         <div class="setting-row">
           <label for="spectator-toggle">Spectator mode</label>
           <input id="spectator-toggle" type="checkbox" aria-describedby="spectator-help">
-          <p id="spectator-help" class="small setting-help">Free-fly through walls. Space rises, Ctrl descends, Shift moves faster. The game continues, but objectives are disabled and the monster cannot catch you.</p>
+          <p id="spectator-help" class="small setting-help">Free-fly through walls. Objectives are disabled and the monster cannot catch you. See Controls for movement keys.</p>
         </div>
+        <button id="controls-toggle" class="secondary">CONTROLS</button>
         <hr class="divider">
         <button id="settings-back" class="secondary">BACK</button>
+      </div>
+      <div id="controls-menu" hidden>
+        <p class="eyebrow">FIELD GUIDE &nbsp; / &nbsp; CONTROLS</p>
+        <div class="control-list">
+          <div class="control-row"><span>Move</span><kbd>W A S D / Arrow keys</kbd></div>
+          <div class="control-row"><span>Start game / enable mouse look</span><kbd>Click game</kbd></div>
+          <div class="control-row"><span>Look around</span><kbd>Mouse / click and drag</kbd></div>
+          <div class="control-row"><span>Sprint</span><kbd>Shift</kbd></div>
+          <div class="control-row"><span>Interact / open gate</span><kbd>E</kbd></div>
+          <div class="control-row"><span>Fire shotgun</span><kbd>Left click</kbd></div>
+          <div class="control-row"><span>Flashlight</span><kbd>F</kbd></div>
+          <div class="control-row"><span>Toggle sound</span><kbd>M</kbd></div>
+          <div class="control-row"><span>Open / close map</span><kbd>Tab</kbd></div>
+          <div class="control-row"><span>Pause / close menu</span><kbd>Esc</kbd></div>
+          <div class="control-row"><span>Spectator: rise / descend</span><kbd>Space / Ctrl</kbd></div>
+          <div class="control-row"><span>Spectator: move faster</span><kbd>Shift</kbd></div>
+        </div>
+        <button id="controls-back" class="secondary">BACK TO SETTINGS</button>
       </div>
     </section>
     <div id="eye-reveal" hidden aria-hidden="true">
@@ -159,7 +181,7 @@
       <h2>RESEARCH STATION FLOOR PLAN</h2>
       <canvas id="map-canvas" width="660" height="660" aria-label="Map showing the iron vault, secret ingredient, exit, and your position"></canvas>
       <div class="map-legend"><span>▲ You</span><span>◆ Vault key</span><span>▰ Shotgun</span><span>● Secret ingredient</span><span>▣ Iron vault</span><span>⬟ Pressure hatch</span></div>
-      <p class="small">WASD still moves while the guide is open. Press TAB or ESC to close it.</p>
+      <p class="small">Use the field guide to review the station layout and nearby objectives.</p>
     </section>
   </div>
 
@@ -226,7 +248,10 @@
     const cellPos = (col, row) => new THREE.Vector3(col * tile - half, 0, row * tile - half);
     const isOpenCell = (col, row) => Boolean(map[row] && map[row][col] === '.');
     const startCell = [mazeColumnOffset + 1, mazeOffset + 1];
-    const exitCell = [mazeColumnOffset + maze.length - 2, mazeOffset + maze.length - 2];
+    const exitCell = [mazeColumnOffset + maze.length - 3, mazeOffset + maze.length - 2];
+    const exitDoorCell = [exitCell[0], exitCell[1] + 1];
+    const danceStageCell = [exitCell[0], exitCell[1] - 1];
+    const exitRoomCells = [];
     const cellKey = ([col, row]) => `${col},${row}`;
     const vaultCenterCol = Math.floor(mapSize / 2);
     const vaultDoorCell = [vaultCenterCol, mazeOffset - 1];
@@ -259,6 +284,13 @@
     for (let row = mazeOffset; row <= vaultHallTarget[0]; row++) map[row][vaultCenterCol] = '.';
     const hallRow = vaultHallTarget[0];
     for (let col = Math.min(vaultCenterCol, vaultHallTarget[1]); col <= Math.max(vaultCenterCol, vaultHallTarget[1]); col++) map[hallRow][col] = '.';
+    for (let row = exitCell[1] - 2; row <= exitCell[1]; row++) {
+      for (let col = exitCell[0] - 1; col <= exitCell[0] + 1; col++) {
+        map[row][col] = '.';
+        exitRoomCells.push([col, row]);
+      }
+    }
+    map[exitDoorCell[1]][exitDoorCell[0]] = '.';
     const startDirection = [[0, -1], [1, 0], [0, 1], [-1, 0]]
       .find(([dc, dr]) => isOpenCell(startCell[0] + dc, startCell[1] + dr));
     const initialYaw = startDirection ? Math.atan2(-startDirection[0], -startDirection[1]) : 0;
@@ -320,7 +352,7 @@
       if (!candidates.length) return pickFarthestCell([origin], excluded);
       return candidates[Math.floor(Math.random() * candidates.length)];
     }
-    const occupiedCells = new Set([cellKey(startCell), cellKey(exitCell), cellKey(ingredientCell), cellKey(vaultDoorCell)]);
+    const occupiedCells = new Set([cellKey(startCell), cellKey(ingredientCell), cellKey(vaultDoorCell), ...exitRoomCells.map(cellKey)]);
     for (let row = 2; row <= 6; row++) {
       for (let col = vaultCenterCol - 2; col <= vaultCenterCol + 2; col++) {
         occupiedCells.add(cellKey([col, row]));
@@ -745,12 +777,84 @@
     ingredientGlow.position.set(ingredientPosition.x, 1.7, ingredientPosition.z);
     scene.add(ingredientGlow);
 
-    const exitPos = cellPos(exitCell[0], exitCell[1]);
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0x42594e, metalness: 0.7, roughness: 0.4 });
-    const door = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.4, 0.35), doorMat);
-    door.position.set(exitPos.x, 1.7, exitPos.z);
-    scene.add(door);
-    const exitLight = new THREE.PointLight(0x9be2a0, 1.8, 7);
+    const exitPos = cellPos(exitDoorCell[0], exitDoorCell[1]);
+    const danceStagePos = cellPos(danceStageCell[0], danceStageCell[1]);
+    const exitDoor = new THREE.Group();
+    exitDoor.position.copy(exitPos);
+    const rustCanvas = document.createElement('canvas');
+    rustCanvas.width = 256;
+    rustCanvas.height = 512;
+    const rustContext = rustCanvas.getContext('2d');
+    rustContext.fillStyle = '#414644';
+    rustContext.fillRect(0, 0, rustCanvas.width, rustCanvas.height);
+    for (let patch = 0; patch < 110; patch++) {
+      rustContext.fillStyle = `rgba(143, 69, 37, ${0.12 + Math.random() * 0.38})`;
+      rustContext.beginPath();
+      rustContext.ellipse(
+        Math.random() * rustCanvas.width,
+        Math.random() * rustCanvas.height,
+        3 + Math.random() * 18,
+        5 + Math.random() * 28,
+        Math.random() * Math.PI,
+        0,
+        Math.PI * 2
+      );
+      rustContext.fill();
+    }
+    const rustTexture = new THREE.CanvasTexture(rustCanvas);
+    rustTexture.colorSpace = THREE.SRGBColorSpace;
+    const rustyIron = new THREE.MeshStandardMaterial({ map: rustTexture, metalness: 0.72, roughness: 0.82 });
+    const ironFrame = new THREE.MeshStandardMaterial({ color: 0x343b39, metalness: 0.82, roughness: 0.75 });
+    const rustedRim = new THREE.MeshStandardMaterial({ color: 0x79462f, metalness: 0.62, roughness: 0.88 });
+    for (const side of [-1, 1]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.7, 0.44), ironFrame);
+      jamb.position.set(side * 1.45, 1.85, 0);
+      exitDoor.add(jamb);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.26, 0.44), ironFrame);
+    lintel.position.set(0, 3.56, 0);
+    exitDoor.add(lintel);
+    const threshold = new THREE.Mesh(new THREE.BoxGeometry(2.78, 0.14, 0.48), rustedRim);
+    threshold.position.y = 0.07;
+    exitDoor.add(threshold);
+
+    const exitDoorLeaf = new THREE.Group();
+    exitDoorLeaf.position.x = -1.25;
+    exitDoor.add(exitDoorLeaf);
+    const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.35, 0.2), rustyIron);
+    doorPanel.position.set(1.25, 1.7, 0);
+    exitDoorLeaf.add(doorPanel);
+    for (const y of [0.58, 1.7, 2.82]) {
+      const crossbar = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.1, 0.075), rustedRim);
+      crossbar.position.set(1.25, y, -0.14);
+      exitDoorLeaf.add(crossbar);
+    }
+    for (const x of [0.25, 2.25]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 3.05, 0.075), ironFrame);
+      strap.position.set(x, 1.7, -0.14);
+      exitDoorLeaf.add(strap);
+      for (const y of [0.35, 3.02]) {
+        const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), rustedRim);
+        rivet.position.set(x, y, -0.2);
+        exitDoorLeaf.add(rivet);
+      }
+    }
+    const doorWheel = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 10, 24), rustedRim);
+    doorWheel.position.set(1.88, 1.75, -0.18);
+    exitDoorLeaf.add(doorWheel);
+    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 12), ironFrame);
+    wheelHub.rotation.x = Math.PI / 2;
+    wheelHub.position.set(1.88, 1.75, -0.18);
+    exitDoorLeaf.add(wheelHub);
+    scene.add(exitDoor);
+    const exitDoorBlocker = {
+      minX: exitPos.x - 1.25,
+      maxX: exitPos.x + 1.25,
+      minZ: exitPos.z - 0.16,
+      maxZ: exitPos.z + 0.16
+    };
+    blockers.push(exitDoorBlocker);
+    const exitLight = new THREE.PointLight(0xb87543, 1.7, 8);
     exitLight.position.set(exitPos.x, 2.5, exitPos.z);
     scene.add(exitLight);
 
@@ -1058,35 +1162,48 @@
       flap.position.set(x, 1.125, 0.43);
       monster.add(flap);
     }
+    const monsterLegs = [];
+    const monsterBoots = [];
     for (const x of [-0.29, 0.29]) {
       const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.36, 4, 8), suitMat);
       leg.position.set(x, 0.34, 0);
       monster.add(leg);
+      monsterLegs.push(leg);
       const boot = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.16, 0.38), new THREE.MeshStandardMaterial({ color: 0x263331, roughness: 0.84 }));
       boot.position.set(x, 0.1, 0.08);
       monster.add(boot);
+      monsterBoots.push(boot);
     }
+    const monsterArmPivots = [];
+    const monsterHands = [];
     for (const side of [-1, 1]) {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.81, 1.42, 0);
+      monster.add(armPivot);
+      monsterArmPivots.push(armPivot);
       const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.62, 4, 8), suitMat);
-      arm.position.set(side * 0.81, 1.13, 0);
+      arm.position.set(0, -0.29, 0);
       arm.rotation.z = side * -0.28;
-      monster.add(arm);
+      armPivot.add(arm);
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.12, 10), tarnishedBrass);
       cuff.rotation.z = Math.PI / 2;
-      cuff.position.set(side * 0.87, 0.67, 0);
-      monster.add(cuff);
+      cuff.position.set(side * 0.06, -0.75, 0);
+      armPivot.add(cuff);
+      const hand = new THREE.Group();
+      hand.position.set(side * 0.08, -0.89, 0.04);
+      armPivot.add(hand);
+      monsterHands.push(hand);
       const glove = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshStandardMaterial({ color: 0x152122, roughness: 1 }));
-      glove.position.set(side * 0.89, 0.53, 0.04);
-      monster.add(glove);
+      hand.add(glove);
       for (const fingerOffset of [-0.05, 0, 0.05]) {
         const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.14, 3, 5), suitMat);
-        finger.position.set(side * 0.89 + fingerOffset, 0.31, 0.12);
+        finger.position.set(fingerOffset, -0.22, 0.08);
         finger.rotation.z = side * 0.12 + fingerOffset;
-        monster.add(finger);
+        hand.add(finger);
         const claw = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 5), clawMat);
-        claw.position.set(side * 0.89 + fingerOffset, 0.16, 0.12);
+        claw.position.set(fingerOffset, -0.37, 0.08);
         claw.rotation.z = Math.PI;
-        monster.add(claw);
+        hand.add(claw);
       }
     }
     const monsterGlow = new THREE.PointLight(0x8a392c, 1.8, 8);
@@ -1126,6 +1243,7 @@
     const mapContext = mapCanvas.getContext('2d');
     const mainMenu = document.querySelector('#main-menu');
     const settingsMenu = document.querySelector('#settings-menu');
+    const controlsMenu = document.querySelector('#controls-menu');
     const settingsToggle = document.querySelector('#settings-toggle');
     difficultyState.textContent = difficulty.name;
     const brightnessSlider = document.querySelector('#brightness-slider');
@@ -1175,6 +1293,7 @@
     let lastPointerY = 0;
     let audioContext = null;
     let masterGain = null;
+    let backgroundMusicGain = null;
     let soundEnabled = true;
     let gunshotAudioBuffer = null;
     let dryFireAudioBuffer = null;
@@ -1189,6 +1308,17 @@
     let monsterPath = [];
     let monsterPathIndex = 0;
     let nextMonsterPathAt = 0;
+    let escapeSequenceStartedAt = 0;
+    let escapeAnimationStartedAt = 0;
+    let escapeDanceSceneStarted = false;
+    let escapeDanceStarted = false;
+    let escapeAnimationComplete = false;
+    let escapeBaseYaw = 0;
+    const escapeStartPosition = new THREE.Vector3();
+    const escapeCameraStartPosition = new THREE.Vector3();
+    const escapeCameraEndPosition = new THREE.Vector3();
+    let escapeCameraStartYaw = 0;
+    let escapeCameraStartPitch = 0;
 
     function showMessage(text, duration = 1800) {
       message.textContent = text;
@@ -1208,12 +1338,13 @@
       startButton.textContent = button;
       mainMenu.hidden = false;
       settingsMenu.hidden = true;
+      controlsMenu.hidden = true;
       difficultyMenu.hidden = true;
       menuPanel.classList.remove('choosing-difficulty');
       overlay.style.display = 'grid';
     }
 
-    function playEchoTone(frequency, endFrequency, duration, volume, waveform, echoDelay) {
+    function playEchoTone(frequency, endFrequency, duration, volume, waveform, echoDelay, destination = masterGain) {
       if (!audioContext || !soundEnabled) return;
       const now = audioContext.currentTime;
       const oscillator = audioContext.createOscillator();
@@ -1233,10 +1364,10 @@
       echo.gain.value = 0.22;
       oscillator.connect(filter);
       filter.connect(gain);
-      gain.connect(masterGain);
+      gain.connect(destination);
       gain.connect(delay);
       delay.connect(echo);
-      echo.connect(masterGain);
+      echo.connect(destination);
       oscillator.start(now);
       oscillator.stop(now + duration + 0.05);
       oscillator.addEventListener('ended', () => {
@@ -1248,6 +1379,106 @@
           echo.disconnect();
         }, Math.ceil((duration + echoDelay + 0.2) * 1000));
       }, { once: true });
+    }
+
+    function playSynthTone(frequency, startAt, duration, volume, waveform) {
+      if (!audioContext || !masterGain || !soundEnabled) return;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = waveform;
+      oscillator.frequency.setValueAtTime(frequency, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.linearRampToValueAtTime(volume, startAt + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      oscillator.connect(gain);
+      gain.connect(masterGain);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + duration + 0.02);
+      oscillator.addEventListener('ended', () => {
+        oscillator.disconnect();
+        gain.disconnect();
+      }, { once: true });
+    }
+
+    function playDanceNoise(startAt, duration, volume, cutoff) {
+      if (!audioContext || !masterGain || !soundEnabled) return;
+      const frameCount = Math.ceil(audioContext.sampleRate * duration);
+      const buffer = audioContext.createBuffer(1, frameCount, audioContext.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let index = 0; index < frameCount; index++) samples[index] = Math.random() * 2 - 1;
+      const source = audioContext.createBufferSource();
+      const filter = audioContext.createBiquadFilter();
+      const gain = audioContext.createGain();
+      source.buffer = buffer;
+      filter.type = 'highpass';
+      filter.frequency.value = cutoff;
+      gain.gain.setValueAtTime(volume, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      source.start(startAt);
+      source.stop(startAt + duration);
+      source.addEventListener('ended', () => {
+        source.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      }, { once: true });
+    }
+
+    function playEscapeFanfare() {
+      if (!audioContext || !soundEnabled) return;
+      const startAt = audioContext.currentTime + 0.025;
+      const notes = [
+        [392, 0, 0.3],
+        [494, 0.17, 0.3],
+        [587, 0.34, 0.42],
+        [784, 0.57, 0.78],
+        [659, 1.02, 0.35],
+        [784, 1.27, 0.52]
+      ];
+      for (const [frequency, offset, duration] of notes) {
+        playSynthTone(frequency, startAt + offset, duration, 0.045, 'triangle');
+      }
+    }
+
+    function playEscapeDanceCue(duration) {
+      if (!audioContext || !soundEnabled) return;
+      const beat = 60 / 120;
+      const eighthNote = beat / 2;
+      const startAt = audioContext.currentTime + 0.035;
+      const melody = [392, 466.16, 523.25, 587.33, 523.25, 466.16, 392, 349.23];
+      const bass = [98, 98, 116.54, 116.54, 130.81, 130.81, 146.83, 146.83];
+      const steps = Math.ceil(duration / eighthNote);
+      for (let index = 0; index < steps; index++) {
+        const noteAt = startAt + Math.floor(index / 2) * beat + (index % 2 ? beat * 2 / 3 : 0);
+        const slot = index % melody.length;
+        playSynthTone(melody[slot], noteAt, 0.19, 0.035, 'square');
+        if (index % 2 === 0) {
+          playSynthTone(bass[(index >> 1) % bass.length], noteAt, 0.22, 0.055, 'triangle');
+          if (index % 8 === 0 || index % 8 === 4) {
+            const kick = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            kick.type = 'sine';
+            kick.frequency.setValueAtTime(125, noteAt);
+            kick.frequency.exponentialRampToValueAtTime(48, noteAt + 0.13);
+            gain.gain.setValueAtTime(0.0001, noteAt);
+            gain.gain.linearRampToValueAtTime(0.12, noteAt + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.0001, noteAt + 0.16);
+            kick.connect(gain);
+            gain.connect(masterGain);
+            kick.start(noteAt);
+            kick.stop(noteAt + 0.18);
+            kick.addEventListener('ended', () => {
+              kick.disconnect();
+              gain.disconnect();
+            }, { once: true });
+          } else {
+            playDanceNoise(noteAt, 0.12, 0.026, 900);
+          }
+        }
+        playDanceNoise(noteAt, 0.025, 0.007, 5200);
+      }
     }
 
     function playTempleDrips() {
@@ -1266,9 +1497,9 @@
     }
 
     function scheduleBackgroundMusic() {
-      if (!audioContext) return;
-      playEchoTone(73.42, 73.1, 13, 0.018, 'sine', 0.9);
-      playEchoTone(110, 109.7, 9, 0.012, 'sine', 0.9);
+      if (!audioContext || ended || !backgroundMusicGain) return;
+      playEchoTone(73.42, 73.1, 13, 0.018, 'sine', 0.9, backgroundMusicGain);
+      playEchoTone(110, 109.7, 9, 0.012, 'sine', 0.9, backgroundMusicGain);
       const notes = [
         [293.66, 0.4, 3.2, 0.039, 'triangle'],
         [349.23, 2.7, 3.8, 0.031, 'sine'],
@@ -1279,7 +1510,7 @@
       ];
       for (const [frequency, offset, duration, volume, waveform] of notes) {
         window.setTimeout(() => {
-          playEchoTone(frequency, frequency * 0.992, duration, volume, waveform, 0.72);
+          if (!ended) playEchoTone(frequency, frequency * 0.992, duration, volume, waveform, 0.72, backgroundMusicGain);
         }, offset * 1000);
       }
       window.setTimeout(scheduleBackgroundMusic, 16000);
@@ -1287,7 +1518,7 @@
 
     function scheduleTempleAmbience() {
       setTimeout(() => {
-        if (!audioContext) return;
+        if (!audioContext || ended) return;
         if (Math.random() < 0.26) playDistantChime();
         else playTempleDrips();
         scheduleTempleAmbience();
@@ -1357,6 +1588,9 @@
         masterGain = audioContext.createGain();
         masterGain.gain.value = masterVolume;
         masterGain.connect(audioContext.destination);
+        backgroundMusicGain = audioContext.createGain();
+        backgroundMusicGain.gain.value = 1;
+        backgroundMusicGain.connect(masterGain);
         loadAudioAssets();
         const waterNoise = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
         const noiseSamples = waterNoise.getChannelData(0);
@@ -1622,7 +1856,7 @@
       mapContext.fillText('IRON VAULT', (vaultCenterCol + 0.5) * cellSize, 2.5 * cellSize);
       mapContext.fillStyle = '#b6d681';
       mapContext.beginPath();
-      mapContext.arc((exitCell[0] + 0.5) * cellSize, (exitCell[1] + 0.5) * cellSize, 8, 0, Math.PI * 2);
+      mapContext.arc((exitDoorCell[0] + 0.5) * cellSize, (exitDoorCell[1] + 0.5) * cellSize, 8, 0, Math.PI * 2);
       mapContext.fill();
       mapContext.strokeStyle = '#e1f3bd';
       mapContext.lineWidth = 2;
@@ -1658,9 +1892,19 @@
     settingsToggle.addEventListener('click', () => {
       mainMenu.hidden = true;
       settingsMenu.hidden = false;
+      controlsMenu.hidden = true;
+    });
+    document.querySelector('#controls-toggle').addEventListener('click', () => {
+      settingsMenu.hidden = true;
+      controlsMenu.hidden = false;
+    });
+    document.querySelector('#controls-back').addEventListener('click', () => {
+      controlsMenu.hidden = true;
+      settingsMenu.hidden = false;
     });
     document.querySelector('#settings-back').addEventListener('click', () => {
       settingsMenu.hidden = true;
+      controlsMenu.hidden = true;
       mainMenu.hidden = false;
     });
     brightnessSlider.addEventListener('input', () => {
@@ -1707,6 +1951,7 @@
       gameReady = false;
       mainMenu.hidden = true;
       settingsMenu.hidden = true;
+      controlsMenu.hidden = true;
       eyeReveal.hidden = false;
       startAudio();
       lastTime = performance.now();
@@ -1791,7 +2036,7 @@
         active = false;
         dragLook = false;
         pressed.clear();
-        setOverlay('PAUSED', 'The flooded station is still out there.<br><br>WASD to move · Mouse to look · Shift to sprint · Find the key, then press E to open the gate · F flashlight · M sound', 'RESUME');
+        setOverlay('PAUSED', 'The flooded station is still out there. Resume when you are ready.', 'RESUME');
       }
     });
     document.addEventListener('pointerlockerror', () => {
@@ -1871,9 +2116,12 @@
         active = false;
         dragLook = false;
         pressed.clear();
-        setOverlay('PAUSED', 'The flooded station is still out there.<br><br>WASD to move · Mouse to look · Shift to sprint · Find the key, then press E to open the gate · F flashlight · M sound', 'RESUME');
+        setOverlay('PAUSED', 'The flooded station is still out there. Resume when you are ready.', 'RESUME');
       }
-      if (event.code === 'Escape' && !active && !settingsMenu.hidden) {
+      if (event.code === 'Escape' && !active && !controlsMenu.hidden) {
+        controlsMenu.hidden = true;
+        settingsMenu.hidden = false;
+      } else if (event.code === 'Escape' && !active && !settingsMenu.hidden) {
         settingsMenu.hidden = true;
         mainMenu.hidden = false;
       }
@@ -1914,6 +2162,95 @@
       }
       return path.reverse();
     }
+    function updateEscapeEnding(now) {
+      if (!escapeSequenceStartedAt || escapeAnimationComplete) return;
+      const exitElapsed = (now - escapeSequenceStartedAt) / 1000;
+      const escapeTransitionDuration = 5;
+      const smooth = progress => progress * progress * (3 - 2 * progress);
+      const doorProgress = THREE.MathUtils.clamp(exitElapsed / 1.2, 0, 1);
+      exitDoorLeaf.rotation.y = -smooth(doorProgress) * Math.PI / 2;
+      const cameraProgress = THREE.MathUtils.clamp((exitElapsed - 0.9) / 2.4, 0, 1);
+      camera.position.lerpVectors(escapeCameraStartPosition, escapeCameraEndPosition, smooth(cameraProgress));
+      const turnProgress = THREE.MathUtils.clamp((exitElapsed - 0.8) / 2.2, 0, 1);
+      const yawDelta = Math.atan2(Math.sin(-escapeCameraStartYaw), Math.cos(-escapeCameraStartYaw));
+      yaw = escapeCameraStartYaw + yawDelta * smooth(turnProgress);
+      pitch = escapeCameraStartPitch * (1 - smooth(turnProgress));
+      camera.rotation.order = 'YXZ';
+      camera.rotation.set(pitch, yaw, 0);
+      if (exitElapsed < escapeTransitionDuration) return;
+
+      if (!escapeDanceSceneStarted) {
+        escapeDanceSceneStarted = true;
+        escapeAnimationStartedAt = now;
+        monster.visible = true;
+        monster.position.copy(danceStagePos);
+        escapeStartPosition.copy(danceStagePos);
+        escapeBaseYaw = Math.atan2(player.x - monster.position.x, player.z - monster.position.z);
+        monster.rotation.set(0, escapeBaseYaw, 0);
+        monster.scale.setScalar(1.05);
+        monsterGlow.color.setHex(0xff3026);
+        showMessage('Oh I hate Ninjers!!', 1900);
+      }
+
+      const elapsed = (now - escapeAnimationStartedAt) / 1000;
+      const angerDuration = 1.7;
+      const danceDuration = 6.5;
+      if (elapsed < angerDuration) {
+        const shake = Math.sin(elapsed * 24);
+        monster.rotation.set(shake * 0.06, escapeBaseYaw + Math.sin(elapsed * 13) * 0.12, shake * 0.08);
+        monster.position.y = Math.abs(shake) * 0.08;
+        monster.scale.setScalar(1.05 + Math.abs(shake) * 0.025);
+        monsterGlow.intensity = 2.4 + Math.abs(shake) * 1.5;
+        return;
+      }
+
+      const danceTime = elapsed - angerDuration;
+      if (!escapeDanceStarted) {
+        escapeDanceStarted = true;
+        playEscapeDanceCue(danceDuration);
+        showMessage("Fuck it. I'll dance", danceDuration * 1000);
+      }
+      const stepBeat = Math.sin(danceTime * Math.PI * 4);
+      const oppositeStep = -stepBeat;
+      const bounce = Math.abs(stepBeat) * 0.15;
+      const sideGlide = Math.sin(danceTime * Math.PI * 2) * 0.3 + stepBeat * 0.07;
+      const forwardRock = Math.cos(danceTime * Math.PI * 2) * 0.13;
+      const sideX = Math.cos(escapeBaseYaw);
+      const sideZ = -Math.sin(escapeBaseYaw);
+      const forwardX = Math.sin(escapeBaseYaw);
+      const forwardZ = Math.cos(escapeBaseYaw);
+      monster.position.set(
+        escapeStartPosition.x + sideX * sideGlide + forwardX * forwardRock,
+        bounce,
+        escapeStartPosition.z + sideZ * sideGlide + forwardZ * forwardRock
+      );
+      monster.rotation.set(
+        Math.sin(danceTime * Math.PI * 2) * 0.08,
+        escapeBaseYaw + Math.sin(danceTime * Math.PI * 2) * 0.38,
+        stepBeat * 0.12
+      );
+      monster.scale.setScalar(1.05);
+      const leftLift = Math.max(0, stepBeat);
+      const rightLift = Math.max(0, oppositeStep);
+      monsterLegs[0].position.set(-0.29 + stepBeat * 0.1, 0.34 + leftLift * 0.06, leftLift * 0.12);
+      monsterLegs[1].position.set(0.29 - stepBeat * 0.1, 0.34 + rightLift * 0.06, rightLift * 0.12);
+      monsterLegs[0].rotation.z = stepBeat * 0.34;
+      monsterLegs[1].rotation.z = oppositeStep * 0.34;
+      monsterBoots[0].position.set(monsterLegs[0].position.x, 0.1 + leftLift * 0.06, 0.08 + leftLift * 0.12);
+      monsterBoots[1].position.set(monsterLegs[1].position.x, 0.1 + rightLift * 0.06, 0.08 + rightLift * 0.12);
+      monsterBoots[0].rotation.y = stepBeat * 0.36;
+      monsterBoots[1].rotation.y = oppositeStep * 0.36;
+      monsterArmPivots[0].rotation.z = 0.45 + oppositeStep * 0.4;
+      monsterArmPivots[1].rotation.z = -0.45 + stepBeat * 0.4;
+      monsterArmPivots[0].rotation.x = 0.18 + Math.cos(danceTime * Math.PI * 4) * 0.22;
+      monsterArmPivots[1].rotation.x = 0.18 - Math.cos(danceTime * Math.PI * 4) * 0.22;
+      monsterHands[0].rotation.set(0.3 + Math.cos(danceTime * Math.PI * 4) * 0.28, 0, stepBeat * 0.2);
+      monsterHands[1].rotation.set(0.3 - Math.cos(danceTime * Math.PI * 4) * 0.28, 0, oppositeStep * 0.2);
+      if (elapsed < angerDuration + danceDuration) return;
+
+      escapeAnimationComplete = true;
+      setOverlay('YOU ESCAPED', 'The hatch groans open. The monster had a furious fit, then danced it out.', 'PLAY AGAIN');
+    }
     function endGame(won) {
       ended = true;
       active = false;
@@ -1945,9 +2282,27 @@
         }, 1150);
         return;
       }
-      setOverlay(won ? 'YOU ESCAPED' : 'TAKEN BY THE DEEP', won
-        ? 'The hatch groans open. You surface alone, carrying the sound of something still scratching below.'
-        : 'A slick shadow fills your vision. The station goes quiet again.', 'PLAY AGAIN');
+      monster.visible = false;
+      exitDoorLeaf.rotation.set(0, 0, 0);
+      const doorBlockerIndex = blockers.indexOf(exitDoorBlocker);
+      if (doorBlockerIndex !== -1) blockers.splice(doorBlockerIndex, 1);
+      escapeSequenceStartedAt = performance.now();
+      escapeAnimationStartedAt = 0;
+      escapeDanceSceneStarted = false;
+      escapeDanceStarted = false;
+      escapeAnimationComplete = false;
+      escapeCameraStartPosition.copy(player);
+      escapeCameraEndPosition.set(exitPos.x, player.y, exitPos.z + 0.9);
+      escapeCameraStartYaw = yaw;
+      escapeCameraStartPitch = pitch;
+      if (backgroundMusicGain) {
+        const now = audioContext.currentTime;
+        backgroundMusicGain.gain.cancelScheduledValues(now);
+        backgroundMusicGain.gain.setTargetAtTime(0, now, 0.1);
+      }
+      playEscapeFanfare();
+      showMessage('ESCAPING THROUGH THE HATCH...', 5200);
+      overlay.style.display = 'none';
     }
     function update(dt, elapsed) {
       playTime += dt;
@@ -2156,6 +2511,7 @@
       const dt = Math.min((now - (lastTime || now)) / 1000, 0.05);
       lastTime = now;
       updateShotgunAnimation(dt, now);
+      if (ended && escapeSequenceStartedAt) updateEscapeEnding(now);
       if (active && gameReady && !ended) {
         update(dt, now / 1000);
         if (mapOpen && now >= nextMapDrawAt) {
